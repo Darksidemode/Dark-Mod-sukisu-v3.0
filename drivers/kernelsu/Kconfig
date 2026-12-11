@@ -4,6 +4,7 @@ config KSU
 	tristate "KernelSU function support"
 	depends on KPROBES && EXT4_FS
 	default y
+	select TRACEPOINTS
 	help
 	  Enable kernel-level root privileges on Android System.
 	  Requires CONFIG_KPROBES for kernel hooking support.
