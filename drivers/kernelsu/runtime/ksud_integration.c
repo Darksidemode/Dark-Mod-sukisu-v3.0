@@ -138,7 +138,7 @@ static bool check_argv(struct user_arg_ptr argv, int index, const char *expected
     if (!p || IS_ERR(p))
         goto fail;
 
-    if (strncpy_from_user_nofault(buf, p, buf_len) <= 0)
+    if (strncpy_from_user(buf, p, buf_len) <= 0)
         goto fail;
 
     buf[buf_len - 1] = '\0';
