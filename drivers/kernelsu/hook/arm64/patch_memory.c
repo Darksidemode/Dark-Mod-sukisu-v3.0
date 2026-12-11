@@ -14,6 +14,14 @@
 #include "asm/cacheflush.h"
 #include "asm-generic/fixmap.h"
 
+#ifndef __p4d_to_phys
+#define __p4d_to_phys(p4d) page_to_phys(p4d_page(p4d))
+#endif
+
+#ifndef copy_to_kernel_nofault
+#define copy_to_kernel_nofault(dst, src, len) probe_kernel_write((dst), (src), (len))
+#endif
+
 // https://github.com/fuqiuluo/ovo/blob/f7da411458e87d32438dc14fce5a3313ed0c967e/ovo/mmuhack.c#L21
 
 // Translate a kernel virtual address to a physical address by walking the
