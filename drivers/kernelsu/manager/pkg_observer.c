@@ -62,8 +62,10 @@ skipped:
     pr_warn("defer track_throne failed, skipping scan\n");
 }
 
-static int ksu_handle_inode_event(struct fsnotify_group *, struct inode *, u32 mask, const void *, int,
-                                  const struct qstr *file_name, u32, struct fsnotify_iter_info *)
+static int ksu_handle_inode_event(struct fsnotify_group *group __maybe_unused, struct inode *inode __maybe_unused,
+                                  u32 mask, const void *data __maybe_unused, int data_type __maybe_unused,
+                                  const struct qstr *file_name, u32 cookie __maybe_unused,
+                                  struct fsnotify_iter_info *iter_info __maybe_unused)
 {
     if (!file_name)
         return 0;
