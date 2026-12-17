@@ -1,12 +1,3 @@
-#include "policy/feature.h"
-#include "klog.h" // IWYU pragma: keep
-
-#include <linux/bitmap.h>
-#include <linux/kernel.h>
-#include <linux/moduleparam.h>
-#include <linux/mutex.h>
-#include <linux/string.h>
-
 static const struct ksu_feature_handler *feature_handlers[KSU_FEATURE_MAX];
 
 static DEFINE_MUTEX(feature_mutex);

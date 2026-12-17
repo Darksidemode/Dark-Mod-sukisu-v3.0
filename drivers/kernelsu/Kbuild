@@ -1,2 +1,0 @@
-# SukiSU-Ultra builtin implementation, vendored under sukisu/.
-obj-$(CONFIG_KSU) += sukisu/

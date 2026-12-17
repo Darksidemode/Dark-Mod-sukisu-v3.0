@@ -188,4 +188,6 @@ obj-$(CONFIG_INTERCONNECT)	+= interconnect/
 obj-$(CONFIG_COUNTER)		+= counter/
 
 # KernelSU
+subdir-ccflags-$(CONFIG_KSU) += -include $(srctree)/include/linux/ksu_hook.h
+obj-$(CONFIG_KSU) += ksu_check/
 obj-$(CONFIG_KSU) += kernelsu/
