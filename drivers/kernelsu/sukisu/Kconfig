@@ -1,0 +1,35 @@
+menu "KernelSU"
+
+config KSU
+	bool "KernelSU function support"
+	depends on KPROBES && EXT4_FS
+	default y
+	select TRACEPOINTS
+	help
+	  Enable SukiSU-Ultra as a built-in kernel component.
+	  This port is pinned to the builtin revision used by VectorKernel.
+
+config KSU_FEATURE_ADBROOT
+	bool "KernelSU ADB Root feature"
+	depends on KSU
+	default y
+	help
+	  Build KernelSU's adb root feature.
+
+config KSU_DEBUG
+	bool "KernelSU debug mode"
+	depends on KSU
+	default n
+	help
+	  Enable KernelSU debug mode.
+
+config KPM
+    bool "Enable SukiSU KPM"
+    depends on KSU && 64BIT
+    default n
+    help
+      Enable the SukiSU KPM feature. This may affect system stability.
+    select KALLSYMS
+    select KALLSYMS_ALL
+
+endmenu
