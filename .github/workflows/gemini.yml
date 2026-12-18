@@ -29,7 +29,7 @@ jobs:
           USER_PROMPT: ${{ inputs.prompt }}
         run: |
           python3 - << 'EOF'
-          import json, os, urllib.request
+          import json, os, sys, urllib.request, urllib.error
 
           path = os.environ["TARGET_FILE"]
           prompt = os.environ["USER_PROMPT"]
@@ -38,6 +38,32 @@ jobs:
           with open(path, "r", encoding="utf-8", errors="replace") as f:
               content = f.read()
 
+          # 1. Ambil daftar model yang tersedia & mendukung generateContent
+          list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+          try:
+              with urllib.request.urlopen(list_url) as resp:
+                  models_data = json.loads(resp.read().decode("utf-8"))
+          except urllib.error.HTTPError as e:
+              print("Gagal mengambil daftar model:", e.code, e.read().decode("utf-8", errors="replace"))
+              sys.exit(1)
+
+          available = [
+              m["name"].replace("models/", "")
+              for m in models_data.get("models", [])
+              if "generateContent" in m.get("supportedGenerationMethods", [])
+          ]
+
+          # Prioritaskan model flash terbaru yang tersedia
+          preferred = [m for m in available if "flash" in m and "gemini" in m]
+          model_name = preferred[0] if preferred else (available[0] if available else None)
+
+          if not model_name:
+              print("Tidak ada model generateContent yang tersedia:", available)
+              sys.exit(1)
+
+          print(f"Menggunakan model: {model_name}")
+
+          # 2. Kirim file & instruksi ke Gemini
           payload = {
               "contents": [{
                   "parts": [{
@@ -46,7 +72,7 @@ jobs:
               }]
           }
 
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
           req = urllib.request.Request(
               url,
               data=json.dumps(payload).encode("utf-8"),
@@ -54,8 +80,11 @@ jobs:
               method="POST"
           )
 
-          with urllib.request.urlopen(req) as resp:
-              data = json.loads(resp.read().decode("utf-8"))
-
-          print(data["candidates"][0]["content"]["parts"][0]["text"])
+          try:
+              with urllib.request.urlopen(req) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+              print(data["candidates"][0]["content"]["parts"][0]["text"])
+          except urllib.error.HTTPError as e:
+              print("API Error:", e.code, e.read().decode("utf-8", errors="replace"))
+              sys.exit(1)
           EOF
