@@ -80,4 +80,5 @@ endif
 $(info -- BBG was enabled!)
 $(info -- BBG version: $(COMMIT_SHA))
 $(info -- BBG repo: $(REPO_LINK))
-ccflags-y += -DBBG_VERSION=\"$(COMMIT_SHA)\"$RETURNccflags-y += -DBBG_REPO=\"$(REPO_LINK)\"
+ccflags-y += -DBBG_VERSION=\"$(COMMIT_SHA)\"
+ccflags-y += -DBBG_REPO=\"$(REPO_LINK)\"
