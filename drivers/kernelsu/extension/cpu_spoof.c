@@ -183,8 +183,10 @@ static int set_spoof_cpu(const struct ksu_set_spoof_cpu_cmd *cmd)
                         (struct clocksource **)find_kernel_symbol_exact(
                             "curr_clocksource");
                     if (curr_cs_ptr && *curr_cs_ptr) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
                         (*curr_cs_ptr)->vdso_clock_mode =
                             VDSO_CLOCKMODE_ARCHTIMER;
+#endif
                     } else {
                         pr_warn("ksu: set_spoof_cpu failed to resolve 'curr_clocksource'\n");
                         ++missing;
