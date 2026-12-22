@@ -806,4 +806,5 @@ CONFIG_MQ_IOSCHED_SSG_CGROUP=y
 CONFIG_MQ_IOSCHED_ADIOS=y
 # CONFIG_IOSCHED_BFQ is not set
 # CONFIG_BFQ_GROUP_IOSCHED is not set
+CONFIG_NOMOUNT=y
 # ==========================================
