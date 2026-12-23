@@ -1,0 +1,59 @@
+name: Build Dark-Mod 5.4 (veux)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          df -h
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex git kmod \
+            libelf-dev libncurses-dev libssl-dev libxml2 lz4 python3 \
+            rsync tar unzip xz-utils zstd device-tree-compiler
+
+      - name: Download clang-r547379
+        run: |
+          mkdir -p "$HOME/clang"
+          curl -fsSL \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+            | tar -xz -C "$HOME/clang"
+          "$HOME/clang/bin/clang" --version
+
+      - name: Build Image and dtb
+        run: |
+          export PATH="$HOME/clang/bin:$PATH"
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 veux_defconfig
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            Image dtbs
+
+      - name: Collect raw Image and dtb
+        run: |
+          mkdir -p dist
+          cp out/arch/arm64/boot/Image dist/
+          find out/arch/arm64/boot/dts -type f -name "*.dtb" -exec cp {} dist/ \;
+          [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img dist/ || true
+          ls -lh dist/
+
+      - name: Upload Image and dtb
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkmod-5.4-veux
+          path: dist/
+          retention-days: 7
