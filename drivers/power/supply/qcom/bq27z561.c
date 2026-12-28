@@ -2536,7 +2536,7 @@ static int qg_iio_read_raw(struct iio_dev *indio_dev,
 
 	*val1 = 0;
 
-	__pm_stay_awake(bq->ws);
+	// __pm_stay_awake(bq->ws);
 	switch (chan->channel) {
 	case PSY_IIO_PRESENT:
 		*val1 = 1;
@@ -2756,7 +2756,7 @@ static int qg_iio_read_raw(struct iio_dev *indio_dev,
 		rc = -EINVAL;
 		break;
 	}
-	__pm_relax(bq->ws);
+	// __pm_relax(bq->ws);
 
 	if (rc < 0) {
 		pr_err_ratelimited("Couldn't read IIO channel %d, rc = %d\n",
