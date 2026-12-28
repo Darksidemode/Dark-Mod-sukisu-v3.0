@@ -235,17 +235,8 @@ static struct cpufreq_driver cpufreq_qcom_hw_driver = {
 
 static bool of_find_freq(u32 *of_table, int of_len, long frequency)
 {
-	int i;
-
-	if (!of_table)
-		return true;
-
-	for (i = 0; i < of_len; i++) {
-		if (frequency == of_table[i])
-			return true;
-	}
-
-	return false;
+	/* Ignore DT qcom,cpufreq-table-* whitelist to expose full EPSS LUT */
+	return true;
 }
 
 static int qcom_cpufreq_hw_read_lut(struct platform_device *pdev,
