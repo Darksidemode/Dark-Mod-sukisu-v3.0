@@ -35,11 +35,22 @@ jobs:
             | tar -xz -C "$HOME/clang"
           "$HOME/clang/bin/clang" --version
 
+      - name: Apply LZ4 v1.10.0 + lz4armv8 from Levion_kernel_OP9
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse -b aox https://github.com/varakumar02/Levion_kernel_OP9.git /tmp/levion_lz4
+          git -C /tmp/levion_lz4 sparse-checkout set lib/lz4
+          rm -rf lib/lz4
+          cp -a /tmp/levion_lz4/lib/lz4 lib/lz4
+          rm -f include/linux/lz4.h
+          ln -s ../../lib/lz4/lz4.h include/linux/lz4.h
+          rm -rf /tmp/levion_lz4
+          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h
+
       - name: Build Image and dtb
         run: |
           export PATH="$HOME/clang/bin:$PATH"
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 veux_defconfig
-          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG' out/.config || true
+          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG\|KERNEL_MODE_NEON\|EROFS_FS_ZIP\|LZ4_COMPRESS\|LZ4_DECOMPRESS' out/.config || true
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             Image dtbs
