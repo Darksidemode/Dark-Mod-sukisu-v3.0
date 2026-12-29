@@ -4794,7 +4794,7 @@ int dsi_panel_enable(struct dsi_panel *panel)
 		panel->panel_initialized = true;
 
 	panel->dsi_refresh_flag = panel->cur_mode->timing.refresh_rate;
-	if (panel->cur_mode->timing.refresh_rate >= 90) {
+	if (panel->cur_mode->timing.refresh_rate == 120) {
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_DISP_BC_120HZ);
 		if (unlikely(rc)) {
 			DSI_ERR("[%s] failed to send DSI_CMD_SET_DISP_BC_120HZ cmd, rc=%d\n",
@@ -4967,7 +4967,7 @@ inline void dsi_set_backlight_control(struct dsi_panel *panel)
 
 	refresh_rate = panel->cur_mode->timing.refresh_rate;
 
-	if (refresh_rate >= 90)
+	if (refresh_rate == 120)
 		cmd = DSI_CMD_SET_DISP_BC_120HZ;
 
 	rc = dsi_panel_tx_cmd_set(panel, cmd);
