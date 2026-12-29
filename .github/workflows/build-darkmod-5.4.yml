@@ -43,8 +43,10 @@ jobs:
           cp -a /tmp/levion_lz4/lib/lz4 lib/lz4
           rm -f include/linux/lz4.h
           ln -s ../../lib/lz4/lz4.h include/linux/lz4.h
+          rm -rf include/linux/lz4armv8
+          ln -s ../../lib/lz4/lz4armv8 include/linux/lz4armv8
           rm -rf /tmp/levion_lz4
-          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h
+          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h include/linux/lz4armv8
 
       - name: Build Image and dtb
         run: |
