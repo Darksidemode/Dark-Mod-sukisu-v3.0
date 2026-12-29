@@ -39,7 +39,7 @@ jobs:
         run: |
           export PATH="$HOME/clang/bin:$PATH"
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 veux_defconfig
-          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_FQ\|DEFAULT_TCP_CONG' out/.config || true
+          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG' out/.config || true
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             Image dtbs
