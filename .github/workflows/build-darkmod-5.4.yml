@@ -38,15 +38,17 @@ jobs:
       - name: Apply LZ4 v1.10.0 + lz4armv8 from Levion_kernel_OP9
         run: |
           git clone --depth 1 --filter=blob:none --sparse -b aox https://github.com/varakumar02/Levion_kernel_OP9.git /tmp/levion_lz4
-          git -C /tmp/levion_lz4 sparse-checkout set lib/lz4
+          git -C /tmp/levion_lz4 sparse-checkout set lib/lz4 include/linux crypto/lz4.c crypto/lz4hc.c
           rm -rf lib/lz4
           cp -a /tmp/levion_lz4/lib/lz4 lib/lz4
           rm -f include/linux/lz4.h
-          ln -s ../../lib/lz4/lz4.h include/linux/lz4.h
+          cp -a /tmp/levion_lz4/include/linux/lz4.h include/linux/lz4.h
           rm -rf include/linux/lz4armv8
           ln -s ../../lib/lz4/lz4armv8 include/linux/lz4armv8
+          cp -a /tmp/levion_lz4/crypto/lz4.c crypto/lz4.c
+          cp -a /tmp/levion_lz4/crypto/lz4hc.c crypto/lz4hc.c
           rm -rf /tmp/levion_lz4
-          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h include/linux/lz4armv8
+          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h include/linux/lz4armv8 crypto/lz4.c crypto/lz4hc.c
 
       - name: Build Image and dtb
         run: |
