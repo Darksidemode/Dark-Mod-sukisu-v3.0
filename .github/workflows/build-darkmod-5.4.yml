@@ -38,7 +38,7 @@ jobs:
       - name: Apply LZ4 v1.10.0 + lz4armv8 from Levion_kernel_OP9
         run: |
           git clone --depth 1 --filter=blob:none --sparse -b aox https://github.com/varakumar02/Levion_kernel_OP9.git /tmp/levion_lz4
-          git -C /tmp/levion_lz4 sparse-checkout set lib/lz4 include/linux crypto/lz4.c crypto/lz4hc.c
+          git -C /tmp/levion_lz4 sparse-checkout set lib/lz4 include/linux crypto
           rm -rf lib/lz4
           cp -a /tmp/levion_lz4/lib/lz4 lib/lz4
           rm -f include/linux/lz4.h
