@@ -35,7 +35,7 @@ jobs:
             | tar -xz -C "$HOME/clang"
           "$HOME/clang/bin/clang" --version
 
-      - name: Apply LZ4 v1.10.0 + lz4armv8 from Levion_kernel_OP9
+      - name: Apply LZ4 v1.12.0 overlay + lz4armv8
         run: |
           git clone --depth 1 --filter=blob:none --sparse -b aox https://github.com/varakumar02/Levion_kernel_OP9.git /tmp/levion_lz4
           git -C /tmp/levion_lz4 sparse-checkout set lib/lz4 include/linux crypto
@@ -48,7 +48,23 @@ jobs:
           cp -a /tmp/levion_lz4/crypto/lz4.c crypto/lz4.c
           cp -a /tmp/levion_lz4/crypto/lz4hc.c crypto/lz4hc.c
           rm -rf /tmp/levion_lz4
-          ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h include/linux/lz4armv8 crypto/lz4.c crypto/lz4hc.c
+
+          git clone --depth 1 --branch v1.12.0 https://github.com/lz4/lz4.git /tmp/lz4_112
+          echo "=== Levion lib/lz4 contents ==="
+          ls -la lib/lz4 lib/lz4/lz4armv8
+          cat lib/lz4/Makefile || true
+          echo "=== Overlaying upstream LZ4 v1.12.0 ==="
+          for f in lz4.c lz4.h lz4hc.c lz4hc.h; do
+            if [ -f "lib/lz4/$f" ] && [ -f "/tmp/lz4_112/lib/$f" ]; then
+              cp -f "/tmp/lz4_112/lib/$f" "lib/lz4/$f"
+              echo "Replaced lib/lz4/$f"
+            fi
+          done
+          if [ -f "lib/lz4/lz4_compress.c" ] && [ ! -f "lib/lz4/lz4.c" ]; then
+            echo "WARNING: kernel-named lz4_compress.c detected (no lz4.c); inspect manually!"
+          fi
+          rm -rf /tmp/lz4_112
+          grep -E "LZ4_VERSION_(MAJOR|MINOR|RELEASE)" lib/lz4/lz4.h || true
 
       - name: Build Image and dtb
         run: |
