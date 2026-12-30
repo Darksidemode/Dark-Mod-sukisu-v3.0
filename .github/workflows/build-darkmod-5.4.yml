@@ -50,9 +50,6 @@ jobs:
           rm -rf /tmp/levion_lz4
 
           git clone --depth 1 --branch v1.12.0 https://github.com/lz4/lz4.git /tmp/lz4_112
-          echo "=== Levion lib/lz4 contents ==="
-          ls -la lib/lz4 lib/lz4/lz4armv8
-          cat lib/lz4/Makefile || true
           echo "=== Overlaying upstream LZ4 v1.12.0 ==="
           for f in lz4.c lz4.h lz4hc.c lz4hc.h; do
             if [ -f "lib/lz4/$f" ] && [ -f "/tmp/lz4_112/lib/$f" ]; then
@@ -60,10 +57,36 @@ jobs:
               echo "Replaced lib/lz4/$f"
             fi
           done
-          if [ -f "lib/lz4/lz4_compress.c" ] && [ ! -f "lib/lz4/lz4.c" ]; then
-            echo "WARNING: kernel-named lz4_compress.c detected (no lz4.c); inspect manually!"
-          fi
           rm -rf /tmp/lz4_112
+
+          python3 - << 'PYEOF'
+          import re
+          # Patch crypto/lz4.c for upstream LZ4 v1.12.0 API
+          p = "crypto/lz4.c"
+          txt = open(p).read()
+          txt = re.sub(
+              r"LZ4_compress_default\(\s*src,\s*dst,\s*slen,\s*\*dlen,\s*ctx\s*\)",
+              "LZ4_compress_fast_extState(ctx, src, dst, slen, *dlen, 1)",
+              txt,
+          )
+          txt = re.sub(
+              r"LZ4_arm64_decompress_safe\(\s*src,\s*dst,\s*slen,\s*\*dlen,\s*[^)]+\)",
+              "LZ4_decompress_safe(src, dst, slen, *dlen)",
+              txt,
+          )
+          open(p, "w").write(txt)
+          # Also check crypto/lz4hc.c for any 5-arg LZ4_compress_HC call or arm64 symbol
+          p2 = "crypto/lz4hc.c"
+          t2 = open(p2).read()
+          t2 = re.sub(
+              r"LZ4_arm64_decompress_safe\(\s*src,\s*dst,\s*slen,\s*\*dlen,\s*[^)]+\)",
+              "LZ4_decompress_safe(src, dst, slen, *dlen)",
+              t2,
+          )
+          open(p2, "w").write(t2)
+          print("Patched crypto/lz4.c and crypto/lz4hc.c for LZ4 v1.12.0")
+          PYEOF
+
           grep -E "LZ4_VERSION_(MAJOR|MINOR|RELEASE)" lib/lz4/lz4.h || true
 
       - name: Build Image and dtb
