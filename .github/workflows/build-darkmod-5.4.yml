@@ -51,6 +51,56 @@ jobs:
           grep -E "LZ4_VERSION_(MAJOR|MINOR|RELEASE)" lib/lz4/lz4.h || true
           ls -la lib/lz4 lib/lz4/lz4armv8 include/linux/lz4.h include/linux/lz4armv8 crypto/lz4.c crypto/lz4hc.c
 
+      - name: Apply schedutil up/down rate_limit_us patch
+        run: |
+          python3 - << 'EOF'
+          p = "kernel/sched/cpufreq_schedutil.c"
+          s = open(p).read()
+          reps = [
+              (
+                  "struct sugov_tunables {\n\tstruct gov_attr_set\tattr_set;\n\tunsigned int\t\trate_limit_us;\n\tbool\t\t\tiowait_boost_enable;\n};",
+                  "struct sugov_tunables {\n\tstruct gov_attr_set\tattr_set;\n\tunsigned int\t\tup_rate_limit_us;\n\tunsigned int\t\tdown_rate_limit_us;\n\tbool\t\t\tiowait_boost_enable;\n};",
+              ),
+              (
+                  "\ts64\t\t\tfreq_update_delay_ns;\n\tunsigned int\t\tnext_freq;",
+                  "\ts64\t\t\tfreq_update_delay_ns;\n\ts64\t\t\tup_rate_delay_ns;\n\ts64\t\t\tdown_rate_delay_ns;\n\tunsigned int\t\tnext_freq;",
+              ),
+              (
+                  "\tbool\t\t\tlimits_changed;\n\tbool\t\t\tneed_freq_update;\n};",
+                  "\tbool\t\t\tlimits_changed;\n\tbool\t\t\tneed_freq_update;\n\tbool\t\t\tbypass_rate_limit;\n};",
+              ),
+              (
+                  "\tif (unlikely(READ_ONCE(sg_policy->limits_changed))) {\n\t\tWRITE_ONCE(sg_policy->limits_changed, false);\n\t\tsg_policy->need_freq_update = true;",
+                  "\tif (unlikely(READ_ONCE(sg_policy->limits_changed))) {\n\t\tWRITE_ONCE(sg_policy->limits_changed, false);\n\t\tsg_policy->need_freq_update = true;\n\t\tsg_policy->bypass_rate_limit = true;",
+              ),
+              (
+                  "static bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,\n\t\t\t\t   unsigned int next_freq)\n{\n\tif (sg_policy->next_freq == next_freq)\n\t\treturn false;\n\n\tsg_policy->next_freq = next_freq;\n\tsg_policy->last_freq_update_time = time;\n\n\treturn true;\n}",
+                  "static bool sugov_up_down_rate_limit(struct sugov_policy *sg_policy, u64 time,\n\t\t\t\t     unsigned int next_freq)\n{\n\ts64 delta_ns = time - sg_policy->last_freq_update_time;\n\n\tif (next_freq > sg_policy->next_freq &&\n\t    delta_ns < sg_policy->up_rate_delay_ns)\n\t\treturn true;\n\n\tif (next_freq < sg_policy->next_freq &&\n\t    delta_ns < sg_policy->down_rate_delay_ns)\n\t\treturn true;\n\n\treturn false;\n}\n\nstatic bool sugov_update_next_freq(struct sugov_policy *sg_policy, u64 time,\n\t\t\t\t   unsigned int next_freq)\n{\n\tbool bypass = sg_policy->bypass_rate_limit;\n\n\tsg_policy->bypass_rate_limit = false;\n\n\tif (sg_policy->next_freq == next_freq)\n\t\treturn false;\n\n\tif (!bypass && sugov_up_down_rate_limit(sg_policy, time, next_freq)) {\n\t\tsg_policy->cached_raw_freq = 0;\n\t\treturn false;\n\t}\n\n\tsg_policy->next_freq = next_freq;\n\tsg_policy->last_freq_update_time = time;\n\n\treturn true;\n}",
+              ),
+              (
+                  "static ssize_t rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->rate_limit_us);\n}\n\nstatic ssize_t\nrate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tstruct sugov_policy *sg_policy;\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->rate_limit_us = rate_limit_us;\n\n\tlist_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook)\n\t\tsg_policy->freq_update_delay_ns = rate_limit_us * NSEC_PER_USEC;\n\n\treturn count;\n}",
+                  "static void sugov_update_rate_delays(struct gov_attr_set *attr_set,\n\t\t\t\t     struct sugov_tunables *tunables)\n{\n\tstruct sugov_policy *sg_policy;\n\n\tlist_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {\n\t\tsg_policy->up_rate_delay_ns = (s64)tunables->up_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->down_rate_delay_ns = (s64)tunables->down_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->freq_update_delay_ns = min(sg_policy->up_rate_delay_ns, sg_policy->down_rate_delay_ns);\n\t}\n}\n\nstatic ssize_t up_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nup_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t down_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->down_rate_limit_us);\n}\n\nstatic ssize_t\ndown_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nrate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}",
+              ),
+              (
+                  "static struct governor_attr rate_limit_us = __ATTR_RW(rate_limit_us);\nstatic struct governor_attr iowait_boost_enable =\n\t__ATTR_RW(iowait_boost_enable);\n\nstatic struct attribute *sugov_attrs[] = {\n\t&rate_limit_us.attr,",
+                  "static struct governor_attr up_rate_limit_us = __ATTR_RW(up_rate_limit_us);\nstatic struct governor_attr down_rate_limit_us = __ATTR_RW(down_rate_limit_us);\nstatic struct governor_attr rate_limit_us = __ATTR_RW(rate_limit_us);\nstatic struct governor_attr iowait_boost_enable =\n\t__ATTR_RW(iowait_boost_enable);\n\nstatic struct attribute *sugov_attrs[] = {\n\t&up_rate_limit_us.attr,\n\t&down_rate_limit_us.attr,\n\t&rate_limit_us.attr,",
+              ),
+              (
+                  "\ttunables->rate_limit_us = cpufreq_policy_transition_delay_us(policy);",
+                  "\ttunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);\n\ttunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);",
+              ),
+              (
+                  "\tsg_policy->freq_update_delay_ns\t= sg_policy->tunables->rate_limit_us * NSEC_PER_USEC;\n\tsg_policy->last_freq_update_time\t= 0;\n\tsg_policy->next_freq\t\t\t= 0;\n\tsg_policy->work_in_progress\t\t= false;\n\tsg_policy->limits_changed\t\t= false;\n\tsg_policy->need_freq_update\t\t= false;\n\tsg_policy->cached_raw_freq\t\t= 0;",
+                  "\tsg_policy->up_rate_delay_ns\t= (s64)sg_policy->tunables->up_rate_limit_us * NSEC_PER_USEC;\n\tsg_policy->down_rate_delay_ns\t= (s64)sg_policy->tunables->down_rate_limit_us * NSEC_PER_USEC;\n\tsg_policy->freq_update_delay_ns\t= min(sg_policy->up_rate_delay_ns, sg_policy->down_rate_delay_ns);\n\tsg_policy->last_freq_update_time\t= 0;\n\tsg_policy->next_freq\t\t\t= 0;\n\tsg_policy->work_in_progress\t\t= false;\n\tsg_policy->limits_changed\t\t= false;\n\tsg_policy->need_freq_update\t\t= false;\n\tsg_policy->bypass_rate_limit\t\t= false;\n\tsg_policy->cached_raw_freq\t\t= 0;",
+              ),
+          ]
+          for old, new in reps:
+              assert s.count(old) == 1, f"Expected 1 match, got {s.count(old)}: {old[:60]}"
+              s = s.replace(old, new, 1)
+          open(p, "w").write(s)
+          print("schedutil up/down rate_limit_us patch applied cleanly")
+          EOF
+
       - name: Build Image and dtb
         run: |
           export PATH="$HOME/clang/bin:$PATH"
