@@ -61,6 +61,27 @@ jobs:
 
           python3 - << 'PYEOF'
           import re
+          # Patch lib/lz4/lz4.h with Linux kernel memcpy/memset/memmove macros for LZ4_FREESTANDING
+          hdr_compat = (
+              "#ifdef __KERNEL__\n"
+              "#include <linux/string.h>\n"
+              "#ifndef LZ4_memcpy\n"
+              "#define LZ4_memcpy(d, s, n) memcpy((d), (s), (n))\n"
+              "#endif\n"
+              "#ifndef LZ4_memset\n"
+              "#define LZ4_memset(d, v, n) memset((d), (v), (n))\n"
+              "#endif\n"
+              "#ifndef LZ4_memmove\n"
+              "#define LZ4_memmove(d, s, n) memmove((d), (s), (n))\n"
+              "#endif\n"
+              "#endif\n\n"
+          )
+          c_compat = hdr_compat + "#ifdef __KERNEL__\n#undef noinline\n#endif\n\n"
+          lh = "lib/lz4/lz4.h"
+          open(lh, "w").write(hdr_compat + open(lh).read())
+          for cf in ("lib/lz4/lz4.c", "lib/lz4/lz4hc.c"):
+              open(cf, "w").write(c_compat + open(cf).read())
+
           # Patch crypto/lz4.c for upstream LZ4 v1.12.0 API
           p = "crypto/lz4.c"
           txt = open(p).read()
@@ -75,7 +96,7 @@ jobs:
               txt,
           )
           open(p, "w").write(txt)
-          # Also check crypto/lz4hc.c for any 5-arg LZ4_compress_HC call or arm64 symbol
+          # Also check crypto/lz4hc.c for any arm64 symbol
           p2 = "crypto/lz4hc.c"
           t2 = open(p2).read()
           t2 = re.sub(
@@ -84,7 +105,7 @@ jobs:
               t2,
           )
           open(p2, "w").write(t2)
-          print("Patched crypto/lz4.c and crypto/lz4hc.c for LZ4 v1.12.0")
+          print("Patched lib/lz4/* and crypto/lz4*.c for LZ4 v1.12.0")
           PYEOF
 
           grep -E "LZ4_VERSION_(MAJOR|MINOR|RELEASE)" lib/lz4/lz4.h || true
