@@ -176,6 +176,11 @@ jobs:
         run: |
           export PATH="$HOME/clang/bin:$PATH"
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 veux_defconfig
+          ./scripts/config --file out/.config --enable CPU_IDLE_GOV_TEO --disable CPU_IDLE_GOV_MENU
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          grep -n 'CONFIG_CPU_IDLE_GOV' out/.config
+          grep -q '^CONFIG_CPU_IDLE_GOV_TEO=y$' out/.config
+          grep -q '^# CONFIG_CPU_IDLE_GOV_MENU is not set$' out/.config
           grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG\|KERNEL_MODE_NEON\|EROFS_FS_ZIP\|LZ4_COMPRESS\|LZ4_DECOMPRESS\|CPU_IDLE_GOV' out/.config || true
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
