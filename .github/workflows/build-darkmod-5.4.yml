@@ -79,7 +79,7 @@ jobs:
               ),
               (
                   "static ssize_t rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->rate_limit_us);\n}\n\nstatic ssize_t\nrate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tstruct sugov_policy *sg_policy;\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->rate_limit_us = rate_limit_us;\n\n\tlist_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook)\n\t\tsg_policy->freq_update_delay_ns = rate_limit_us * NSEC_PER_USEC;\n\n\treturn count;\n}",
-                  "static void sugov_update_rate_delays(struct gov_attr_set *attr_set,\n\t\t\t\t     struct sugov_tunables *tunables)\n{\n\tstruct sugov_policy *sg_policy;\n\n\tlist_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {\n\t\tsg_policy->up_rate_delay_ns = (s64)tunables->up_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->down_rate_delay_ns = (s64)tunables->down_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->freq_update_delay_ns = min(sg_policy->up_rate_delay_ns, sg_policy->down_rate_delay_ns);\n\t}\n}\n\nstatic ssize_t up_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nup_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t down_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->down_rate_limit_us);\n}\n\nstatic ssize_t\ndown_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nrate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}",
+                  "static void sugov_update_rate_delays(struct gov_attr_set *attr_set,\n\t\t\t\t     struct sugov_tunables *tunables)\n{\n\tstruct sugov_policy *sg_policy;\n\n\tlist_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {\n\t\tsg_policy->up_rate_delay_ns = (s64)tunables->up_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->down_rate_delay_ns = (s64)tunables->down_rate_limit_us * NSEC_PER_USEC;\n\t\tsg_policy->freq_update_delay_ns = min(sg_policy->up_rate_delay_ns, sg_policy->down_rate_delay_ns);\n\t}\n}\n\nstatic ssize_t up_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nup_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\tif (!rate_limit_us)\n\t\treturn count;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t down_rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->down_rate_limit_us);\n}\n\nstatic ssize_t\ndown_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\tif (!rate_limit_us)\n\t\treturn count;\n\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}\n\nstatic ssize_t rate_limit_us_show(struct gov_attr_set *attr_set, char *buf)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\n\treturn sprintf(buf, \"%u\\n\", tunables->up_rate_limit_us);\n}\n\nstatic ssize_t\nrate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)\n{\n\tstruct sugov_tunables *tunables = to_sugov_tunables(attr_set);\n\tunsigned int rate_limit_us;\n\n\tif (kstrtouint(buf, 10, &rate_limit_us))\n\t\treturn -EINVAL;\n\tif (!rate_limit_us)\n\t\treturn count;\n\n\ttunables->up_rate_limit_us = rate_limit_us;\n\ttunables->down_rate_limit_us = rate_limit_us;\n\tsugov_update_rate_delays(attr_set, tunables);\n\n\treturn count;\n}",
               ),
               (
                   "static struct governor_attr rate_limit_us = __ATTR_RW(rate_limit_us);\nstatic struct governor_attr iowait_boost_enable =\n\t__ATTR_RW(iowait_boost_enable);\n\nstatic struct attribute *sugov_attrs[] = {\n\t&rate_limit_us.attr,",
@@ -135,11 +135,48 @@ jobs:
           print("kernfs & ufs-qcom patches applied cleanly")
           EOF
 
+      - name: Apply Helium-X~04 tweaks (TEO, page_cluster, tcp_slow_start)
+        run: |
+          python3 - << 'EOF'
+          # 1. TEO cpuidle governor (disable menu so teo wins default rating)
+          dc = "arch/arm64/configs/veux_defconfig"
+          ds = open(dc).read()
+          for drop in ("CONFIG_CPU_IDLE_GOV_TEO=y\n", "# CONFIG_CPU_IDLE_GOV_TEO is not set\n",
+                       "CONFIG_CPU_IDLE_GOV_MENU=y\n", "# CONFIG_CPU_IDLE_GOV_MENU is not set\n"):
+              ds = ds.replace(drop, "")
+          ds = ds.rstrip("\n") + "\nCONFIG_CPU_IDLE_GOV_TEO=y\n# CONFIG_CPU_IDLE_GOV_MENU is not set\n"
+          open(dc, "w").write(ds)
+
+          # 2. page_cluster = 0 for LZ4 ZRAM
+          sw = "mm/swap.c"
+          ss = open(sw).read()
+          old_sw = (
+              "\tunsigned long megs = totalram_pages() >> (20 - PAGE_SHIFT);\n\n"
+              "\t/* Use a smaller cluster for small-memory machines */\n"
+              "\tif (megs < 16)\n\t\tpage_cluster = 2;\n\telse\n\t\tpage_cluster = 3;"
+          )
+          new_sw = "\t/* Default to single-page swap-in for LZ4 ZRAM */\n\tpage_cluster = 0;"
+          assert ss.count(old_sw) == 1, f"swap.c match {ss.count(old_sw)}"
+          ss = ss.replace(old_sw, new_sw, 1)
+          open(sw, "w").write(ss)
+
+          # 3. tcp_slow_start_after_idle = 0
+          tp = "net/ipv4/tcp_ipv4.c"
+          ts = open(tp).read()
+          old_tp = "\tnet->ipv4.sysctl_tcp_slow_start_after_idle = 1; /* By default, RFC2861 behavior.  */"
+          new_tp = "\tnet->ipv4.sysctl_tcp_slow_start_after_idle = 0; /* Keep cwnd warm after idle */"
+          assert ts.count(old_tp) == 1, f"tcp_ipv4.c match {ts.count(old_tp)}"
+          ts = ts.replace(old_tp, new_tp, 1)
+          open(tp, "w").write(ts)
+
+          print("Helium-X~04 tweaks applied cleanly")
+          EOF
+
       - name: Build Image and dtb
         run: |
           export PATH="$HOME/clang/bin:$PATH"
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 veux_defconfig
-          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG\|KERNEL_MODE_NEON\|EROFS_FS_ZIP\|LZ4_COMPRESS\|LZ4_DECOMPRESS' out/.config || true
+          grep -n 'CONFIG_HZ\|WQ_POWER_EFFICIENT\|SUSFS_ENABLE_LOG\|BLK_WBT\|NET_SCH_CAKE\|NET_SCH_DEFAULT\|DEFAULT_CAKE\|DEFAULT_NET_SCH\|NET_SCH_FQ\|DEFAULT_TCP_CONG\|KERNEL_MODE_NEON\|EROFS_FS_ZIP\|LZ4_COMPRESS\|LZ4_DECOMPRESS\|CPU_IDLE_GOV' out/.config || true
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             Image dtbs
@@ -148,7 +185,12 @@ jobs:
         run: |
           mkdir -p dist
           cp out/arch/arm64/boot/Image dist/
-          find out/arch/arm64/boot/dts -type f -name "*.dtb" -exec cp {} dist/ \;
+          VEUX_DTB=$(find out/arch/arm64/boot/dts -type f -name "veux.dtb" | head -n 1)
+          PEUX_DTB=$(find out/arch/arm64/boot/dts -type f -name "peux.dtb" | head -n 1)
+          test -n "$VEUX_DTB" && test -n "$PEUX_DTB"
+          cat "$VEUX_DTB" "$PEUX_DTB" > dist/dtb
+          echo "Combined: $VEUX_DTB + $PEUX_DTB -> dist/dtb"
+          sha256sum "$VEUX_DTB" "$PEUX_DTB" dist/dtb
           [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img dist/ || true
           ls -lh dist/
 
