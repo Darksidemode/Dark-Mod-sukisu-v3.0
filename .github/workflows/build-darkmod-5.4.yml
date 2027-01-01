@@ -87,7 +87,7 @@ jobs:
               ),
               (
                   "\ttunables->rate_limit_us = cpufreq_policy_transition_delay_us(policy);",
-                  "\ttunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);\n\ttunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);",
+                  "\ttunables->up_rate_limit_us = 500;\n\ttunables->down_rate_limit_us = 2000;",
               ),
               (
                   "\tsg_policy->freq_update_delay_ns\t= sg_policy->tunables->rate_limit_us * NSEC_PER_USEC;\n\tsg_policy->last_freq_update_time\t= 0;\n\tsg_policy->next_freq\t\t\t= 0;\n\tsg_policy->work_in_progress\t\t= false;\n\tsg_policy->limits_changed\t\t= false;\n\tsg_policy->need_freq_update\t\t= false;\n\tsg_policy->cached_raw_freq\t\t= 0;",
@@ -99,6 +99,40 @@ jobs:
               s = s.replace(old, new, 1)
           open(p, "w").write(s)
           print("schedutil up/down rate_limit_us patch applied cleanly")
+          EOF
+
+      - name: Apply kernfs 64B stack buffer and ufs-qcom 1ms auto-hibern8
+        run: |
+          python3 - << 'EOF'
+          p1 = "fs/kernfs/file.c"
+          s1 = open(p1).read()
+          r1 = [
+              (
+                  "\tssize_t len;\n\tchar *buf;\n",
+                  "\tssize_t len;\n\tchar buf_onstack[64] __aligned(sizeof(long));\n\tchar *buf;\n",
+              ),
+              (
+                  "\tbuf = of->prealloc_buf;\n\tif (buf) {\n\t\tmutex_lock(&of->prealloc_mutex);\n\t} else {\n\t\tbuf = kmalloc(len + 1, GFP_KERNEL);\n\t\tif (!buf)\n\t\t\treturn -ENOMEM;\n\t}\n",
+                  "\tif (len < sizeof(buf_onstack)) {\n\t\tbuf = buf_onstack;\n\t} else {\n\t\tbuf = of->prealloc_buf;\n\t\tif (buf) {\n\t\t\tmutex_lock(&of->prealloc_mutex);\n\t\t} else {\n\t\t\tbuf = kmalloc(len + 1, GFP_KERNEL);\n\t\t\tif (!buf)\n\t\t\t\treturn -ENOMEM;\n\t\t}\n\t}\n",
+              ),
+              (
+                  "\tif (len > 0)\n\t\t*ppos += len;\n\nout_free:\n\tif (buf == of->prealloc_buf)\n\t\tmutex_unlock(&of->prealloc_mutex);\n\telse\n\t\tkfree(buf);\n\treturn len;\n}",
+                  "\tif (len > 0)\n\t\t*ppos += len;\n\nout_free:\n\tif (buf == of->prealloc_buf)\n\t\tmutex_unlock(&of->prealloc_mutex);\n\telse if (buf != buf_onstack)\n\t\tkfree(buf);\n\treturn len;\n}",
+              ),
+          ]
+          for old, new in r1:
+              assert s1.count(old) == 1, f"kernfs match {s1.count(old)}: {old[:60]}"
+              s1 = s1.replace(old, new, 1)
+          open(p1, "w").write(s1)
+
+          p2 = "drivers/scsi/ufs/ufs-qcom.c"
+          s2 = open(p2).read()
+          old2 = "\t/* Set the default auto-hiberate idle timer value to 5ms */\n\thba->ahit = FIELD_PREP(UFSHCI_AHIBERN8_TIMER_MASK, 5) |"
+          new2 = "\t/* Set the default auto-hiberate idle timer value to 1ms */\n\thba->ahit = FIELD_PREP(UFSHCI_AHIBERN8_TIMER_MASK, 1) |"
+          assert s2.count(old2) == 1, f"ufs match {s2.count(old2)}"
+          s2 = s2.replace(old2, new2, 1)
+          open(p2, "w").write(s2)
+          print("kernfs & ufs-qcom patches applied cleanly")
           EOF
 
       - name: Build Image and dtb
